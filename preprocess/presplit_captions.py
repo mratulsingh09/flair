@@ -28,7 +28,11 @@ def process_tar(tar_path):
     try:
         with tarfile.open(tar_path, 'r') as in_tar, tarfile.open(tmp_tar_path, 'w') as out_tar:
             for member in in_tar.getmembers():
-                file_bytes = in_tar.extractfile(member).read()
+                # Skip directories and non-regular tar members where extractfile returns None.
+                extracted = in_tar.extractfile(member)
+                if extracted is None:
+                    continue
+                file_bytes = extracted.read()
 
                 if member.name.endswith('.json'):
                     json_obj = json.loads(file_bytes.decode('utf-8'))
@@ -45,6 +49,9 @@ def process_tar(tar_path):
         return (tar_path, "success")
 
     except Exception as e:
+        # Remove the temporary tar file on failure so partial outputs are not left behind.
+        if os.path.exists(tmp_tar_path):
+            os.remove(tmp_tar_path)
         return (tar_path, f"failed: {e}")
 
 def main(shards_dir, num_processes):
